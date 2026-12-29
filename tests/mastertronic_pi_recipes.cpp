@@ -764,6 +764,7 @@ int main() {
     for (unsigned round=0;round<2;++round) {
       pump(MT_A,7000);
       assert(rinse.code.at(i).op==Op::Syringe && rinse.code[i++].a==800);
+      assert(rinse.code.at(i).op==Op::Wait && rinse.code[i++].a==5000);
       pump(MT_B,10000);
       assert(rinse.code.at(i++).with_waste());
     }

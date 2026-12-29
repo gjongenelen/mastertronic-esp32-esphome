@@ -79,7 +79,7 @@ For a migration from older firmware, the optional ESPHome substitution `previous
 The shared [rinse_needle block](../recipes/common.mt) starts at Rinse with Y raised. The initial wash before sampling, the wash between reagents, the final wash and recovery after a failed measurement all use the same pair of baths.
 
 1. Run B for the calibrated time for 10 mL to empty Rinse, then lower the needle.
-2. Fill Rinse with 7 mL of RO water via A and draw 0.800 mL.
+2. Fill Rinse with 7 mL of RO water via A and draw 0.800 mL. Keep the needle submerged for 5 seconds after the draw so water has time to enter before B starts.
 3. Drain Rinse with B for another 10 mL equivalent before pressing the plunger down.
 4. Empty the syringe with B running for a further 10 mL equivalent. Wait for both to finish. C stays off so the sample remains in Chamber.
 5. Keep Y down and repeat steps 2–4 once. A refills the chamber directly after the first empty stroke and its drain finish. Raise Y only after the second bath.

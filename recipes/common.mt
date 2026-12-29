@@ -11,6 +11,7 @@ block rinse_bath fill
   require rinse down
   pump a 7
   syringe $fill
+  wait 5000
   pump b 10
   syringe 0 drain
 end
