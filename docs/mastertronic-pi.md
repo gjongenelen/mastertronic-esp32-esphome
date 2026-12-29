@@ -32,6 +32,10 @@ The card runs in a dashboard and uses Home Assistant's existing ESPHome connecti
 
 The five tabs share one card. Add it again with a different device, title or starting tab to create separate views. Changing device clears the previous entity overrides, action selection and pending form values. The saved calibration on the ESP32 is unaffected.
 
+**Last result** follows the controller across tabs. Here the **Pumps** tab shows Y returning home during a recipe. Manual controls are dimmed while the recipe runs.
+
+<img src="images/card-pumps-recipe-status.jpg" width="360" alt="Pumps tab during a recipe, with Moving - Y home under Last result">
+
 ### Controls and calibration
 
 - **Pumps** runs one or more channels by volume or duration. Leave unused pumps blank. Switching units clears the entries and pulse target. Timed runs allow up to 60,000 ms per pump, with a 3 ms minimum for Sample. A nonzero sample pulse target also needs enough time to finish. Selected pumps start together and stop independently. A bad input rejects the whole group.
@@ -47,6 +51,8 @@ The five tabs share one card. Add it again with a different device, title or sta
 ### Move to position
 
 Select **Motion → Axis**, choose the position or enter a final volume, then press **Move to position** once. Selecting a target alone does nothing. Wait for **Ready** and check **Last Result**. The STM32 runs the move with local feedback. **Disable motion** stops it and **Stop** ends the session. A stopped move never resumes automatically.
+
+<img src="images/card-motion-x-home.jpg" width="360" alt="Motion tab with X axis and Home selected, a 30 ms manual jog and the syringe reading">
 
 | Axis | Target | How it works |
 | --- | --- | --- |
@@ -163,6 +169,10 @@ The read-only native API action `get_syringe_calibration` returns `zero_adc`, `r
 If older firmware erased a previously measured mark for the same syringe, the native API action `restore_syringe_reference` accepts the saved `expected_zero` in ADC counts, the recorded `reference_adc` and its `volume_ml`. It only fills a missing second mark when the saved zero matches and the syringe is still at zero with motion disabled. It sends no drive command. If the syringe or linkage changed, measure a fresh mark instead.
 
 ### Calibrate one pump
+
+In **Setup**, open **Maintenance** and select **Pump calibration**. The same menu also contains [Syringe calibration](#syringe-calibration) and [Position reference](#teach-a-separate-y-depth-at-each-station).
+
+<img src="images/card-setup-maintenance.jpg" width="360" alt="Setup tab with the Maintenance menu open and Pump calibration selected">
 
 The ESP keeps one completed delivery per pump in memory. In **Pump group**, every forward pump gets its own record as it finishes, even if another pump is still running. This works for mL, timed runs and overlapping starts. The card keeps your selection and the entered volume when another pump finishes. Switching the selection or replacing the selected delivery clears the volume field.
 

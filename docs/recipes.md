@@ -24,6 +24,10 @@ Start on the bench with clean water and the waste tubes routed to a collection v
 3. [Calibrate each pump](mastertronic-pi.md#calibrate-one-pump) at the working frequency. The ESP records each completed manual forward run individually, including pumps started together. **Prime & dose** records only the dose after drainage. For a supply pump, let it finish and then use the matching waste pump to transfer all the water into a measuring cup. Select the supply pump for calibration. Recheck the timings after changing the tubing, water height or stepper frequency.
 4. **Prime & dose** accepts a separate 0.1–11 mL fill. Verify vessel capacity first. The dose starts after the mainboard reports that both outputs have stopped. The prime volume is excluded from the dose. Check the collected volume before using reagents.
 
+Expand **Prime lines** below **Run pumps** to find the timing settings. The syringe movement shown under **Last result** belongs to the running recipe.
+
+<img src="images/card-pumps-prime-lines.jpg" width="360" alt="Pumps tab showing the collapsed Prime lines section below the pump group controls">
+
 | Supply | Starts at the same time | Stops at intake time | Stops at intake + extra drain |
 | --- | --- | --- | --- |
 | Tank water | Sample and C | Sample | C, chamber waste |
@@ -47,6 +51,8 @@ The two primes use the saved line times at the start of the test. The waste tail
 
 In **Tests**, choose a recipe and disable motion. Tap the physical vial number, choose an unassigned reagent ID or type one, enter the usable volume in mL, then **Save vial**. Vial 1 is Home. Check indexing and needle alignment first. The [Mastertronic manual, p. 16](https://focustronic.com/wp-content/uploads/2024/04/Mastertronic-User-Manual-7-Ver-2.pdf#page=16) describes the 12 positions and 20 mL vials. Allow for liquid the needle cannot reach.
 
+<img src="images/card-tests-vial-inventory.jpg" width="360" alt="Tests tab showing all 12 vial positions and their estimated volumes, with vial 1 selected for kh_ind">
+
 - Each ID is unique, starts with a lowercase ASCII letter and uses up to 12 lowercase letters, digits or underscores. Use **Clear vial** to release an ID before reassigning it.
 - Remaining volume is an estimate in integer microlitres. The ESP checks total demand including repeated calls. It records a single nominal debit before the first draw. A refusal before any movement releases that reservation. A partial draw keeps the nominal debit even if the actual withdrawal was smaller.
 - When a stroke ends normally or with a syringe warning, the ESP closes its reservation. An interruption such as **Stop**, loss of contact or power loss during a draw leaves the reservation flagged. Check the actual contents before correcting the volume. Manual jogs, evaporation and manual refills require manual adjustment.
@@ -57,6 +63,10 @@ In **Tests**, choose a recipe and disable motion. Tap the physical vial number, 
 2. Press **Check only**. The ESP parses the complete program and checks required stock, saved times, travel and calibration limits without operating any output. This cannot verify physical alignment, liquid levels, flow or reagent identity.
 3. After bench verification, enable motion, confirm the checks and choose **Run test**. Stay nearby. The ESP owns the outputs through all waits and runs only one script at a time. **Disable motion** cancels the script. **Stop** requests an emergency shutdown. Closing a browser does not cancel a run.
 4. Watch **Progress & result**. A result becomes available after cleanup and hose reversal. Syringe warnings allow the program to continue. Check any flagged vials before repeating. No recipe resumes on boot.
+
+The **Recipe** selector and **Progress & result** can show different tests. Here the card has **Salifert KH** selected while the ESP32 is running **Red Sea Mg** at step 47 of 192.
+
+<img src="images/card-tests-recipe-progress.jpg" width="360" alt="Tests tab with Salifert KH selected and Red Sea Mg running at the X station step">
 
 ### Measurement history
 

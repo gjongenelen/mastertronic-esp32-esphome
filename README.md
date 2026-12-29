@@ -12,7 +12,9 @@ Run a Focustronic Mastertronic locally with an ESP32 and Home Assistant. The ESP
 
 ¹ Commercial use outside PolyForm’s permitted purposes requires a [separate paid license](#license) in advance.
 
-**Project status · Experimental source release.** This project uses custom firmware on **both** the ESP32 and the STM32F030R8 mainboard. The stock mainboard firmware speaks a different protocol. See the [hardware installation guide](docs/hardware.md) for the pinout, initial backup and conversion steps.
+**[Quick start in five steps](docs/quick-start.md)** · [Wiring diagram](docs/images/wiring.png) · [Full installation guide](docs/hardware.md)
+
+**Project status · Experimental source release.** This project uses custom firmware on **both** the ESP32 and the STM32F030R8 mainboard. The stock mainboard firmware speaks a different protocol.
 
 > **Start with the simulator.** The controller can move a needle and pump reagents. Keep an independent backup of the original board, including its calibration data. Verify hardware compatibility, travel, drainage and metering on the bench before connecting an aquarium. Check results against a reference before using them to make dosing decisions.
 
