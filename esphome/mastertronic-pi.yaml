@@ -1,0 +1,830 @@
+# Mastertronic Pi replacement. ESP32 TX GPIO25, RX GPIO35, common ground.
+# Pi removed, jumper off. GPIO26 -> BOOT (Pi 3), GPIO27 -> RESET (Pi 5, open drain).
+# Confirm the installed MCU firmware and bench setup in docs/mastertronic-pi.md.
+substitutions:
+  # Optional migration from the last completed KH text on an existing device.
+  previous_kh: "NAN"
+
+esphome:
+  name: mastertronic-monitor
+  platformio_options:
+    extra_scripts:
+      - pre:../../../../tools/bundle_pi_recipes.py
+  includes:
+    - mastertronic_pi_positions.h
+    - mastertronic_pi_light.h
+    - mastertronic_pi_wire.h
+    - mastertronic_pi_selftest.h
+    - mastertronic_pi_feedback.h
+    - mastertronic_pi.h
+    - mastertronic_pi_program.h
+    - mastertronic_pi_panel.h
+    - mastertronic_pi_vials.h
+    - mastertronic_pi_prime.h
+    - mastertronic_pi_script.h
+    - mastertronic_pi_recipe.h
+    - mastertronic_pi_library.h
+    - mastertronic_pi_flash.h
+    - mastertronic_pi_boot.h
+  on_boot:
+    # Keep the existing API keys and calibration storage independent of display labels.
+    - priority: 1000
+      then:
+        - lambda: |-
+            mastertronic::service::boot.setup(mastertronic::pi, mastertronic::service::pins);
+            id(bootloader_enabled).set_object_id("mastertronic_bootloader_enabled");
+            id(reset_mcu).set_object_id("mastertronic_reset_mcu");
+            id(motion_permission).set_object_id("mastertronic_enable_motion");
+            id(btn_emergency_stop).set_object_id("mastertronic_emergency_stop");
+            id(btn_reconnect).set_object_id("mastertronic_reconnect");
+            id(btn_clear_faults).set_object_id("mastertronic_clear_faults");
+            id(btn_run_rgb_test).set_object_id("mastertronic_run_rgb_test");
+            id(btn_run_pump).set_object_id("mastertronic_run_pump");
+            id(pump_selection).set_object_id("mastertronic_pump");
+            id(x_mapping).set_object_id("mastertronic_x_direction_1");
+            id(y_mapping).set_object_id("mastertronic_y_direction_1");
+            id(tray_mapping).set_object_id("mastertronic_carousel_direction_1");
+            id(syr_mapping).set_object_id("mastertronic_syringe_direction_1");
+            id(pump_volume).set_object_id("mastertronic_pump_volume");
+            id(step_hz).set_object_id("mastertronic_stepper_frequency");
+            id(step_factor).set_object_id("mastertronic_sample_pump_calibration");
+            id(a_factor).set_object_id("mastertronic_pump_a_calibration");
+            id(b_factor).set_object_id("mastertronic_pump_b_calibration");
+            id(c_factor).set_object_id("mastertronic_pump_c_calibration");
+            id(connected).set_object_id("mastertronic_mainboard_connected");
+            id(leak).set_object_id("mastertronic_leak_detected");
+            id(mt_status).set_object_id("mastertronic_status");
+            id(last_result).set_object_id("mastertronic_last_command_result");
+            id(rgb_result).set_object_id("mastertronic_rgb_result");
+            id(active_outputs).set_object_id("mastertronic_active_outputs");
+            id(fault_description).set_object_id("mastertronic_fault_description");
+            id(last_move).set_object_id("mastertronic_last_movement");
+            id(test_status).set_object_id("mastertronic_self-test_status");
+            id(calibration_source).set_object_id("mastertronic_pump_calibration_run");
+            id(pump_settings).set_object_id("mastertronic_pump_settings");
+            id(axis_settings).set_object_id("mastertronic_axis_directions");
+            id(position_detail).set_object_id("mastertronic_position_sensors");
+            id(optical_info).set_object_id("mastertronic_optical_sensor");
+            id(syringe_ml).set_object_id("mastertronic_syringe_volume");
+            id(syringe_adc).set_object_id("mastertronic_syringe_position_adc");
+            id(recipe_state).set_object_id("mastertronic_recipe");
+            id(vial_state).set_object_id("mastertronic_vials");
+            id(prime_times).set_object_id("mastertronic_line_priming");
+    - priority: -100
+      then:
+        - lambda: mastertronic::pi.automatic_lcd();
+        - lambda: mastertronic::vial_store.setup();
+        - lambda: mastertronic::recipe::runner.measurements.setup(${previous_kh});
+        - lambda: |-
+            mastertronic::recipe::Settings cfg{id(saved_references_v1), id(saved_y_depths_v1),
+                {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                uint32_t(id(step_hz).state), id(saved_prime_times_v1)};
+            if (!mastertronic::recipe::library.setup(cfg))
+              ESP_LOGE("mt.pi", "Recipe library unavailable");
+
+json:
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+    advanced:
+      loop_task_stack_size: 12288
+
+wifi:
+  id: mt_wifi
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+  on_disconnect:
+    then:
+      - lambda: mastertronic::pi.wifi_lost();
+
+ota:
+  platform: esphome
+  password: !secret ota_password
+  on_begin:
+    then:
+      - lambda: |-
+          if (mastertronic::service::boot.active()) return;
+          mastertronic::pi.stop();
+          mastertronic::pi.poll(id(mainboard_uart), millis());
+
+logger:
+  level: INFO
+  baud_rate: 0
+
+uart:
+  id: mainboard_uart
+  tx_pin: GPIO25
+  rx_pin: GPIO35
+  baud_rate: 115200
+  data_bits: 8
+  parity: NONE
+  stop_bits: 1
+  rx_buffer_size: 1024
+
+globals:
+  - id: saved_prime_times_v1
+    type: 'std::array<uint32_t, 4>'
+    restore_value: true
+    initial_value: '{0, 0, 0, 0}'
+  - id: saved_references_v1
+    type: 'std::array<uint32_t, 16>'
+    restore_value: true
+  - id: saved_y_depths_v1
+    type: 'std::array<uint32_t, 3>'
+    restore_value: true
+    initial_value: '{0, 0, 0}'
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+  actions:
+    # Private image transfer via the encrypted native API. Only available
+    # after manual bootloader selection. Never expose a raw serial socket.
+    - action: pi_firmware
+      supports_response: only
+      variables:
+        ticket: int
+        operation: string
+        offset: int
+        data: string
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto &service = mastertronic::service::boot;
+              auto &flash = service.flash;
+              root["status"] = service.request(id(mainboard_uart), millis(), ticket, operation, offset, data);
+              root["ticket"] = ticket;
+              root["offset"] = flash.offset;
+              root["current"] = flash.current;
+              root["tail"] = flash.tail;
+              root["target"] = flash.target;
+              root["locked"] = service.locked();
+              if (operation == "status") {
+                root["reset_reason"] = int(esp_reset_reason());
+                root["free_heap"] = esp_get_free_heap_size();
+                root["stack_margin"] = uxTaskGetStackHighWaterMark(nullptr);
+              }
+    - action: drive
+      variables:
+        channel: string
+        duration_ms: int
+      then:
+        - lambda: |-
+            const unsigned ch = mastertronic::channel(channel);
+            if (ch > MT_C) {
+              mastertronic::panel::error(mastertronic::pi, "Unknown pump");
+              return;
+            }
+            mastertronic::pi.drive(ch, 1, duration_ms, ch == MT_STEP ? id(step_hz).state : 0);
+    - action: drive_pumps
+      variables:
+        sample_duration_ms: int
+        a_duration_ms: int
+        b_duration_ms: int
+        c_duration_ms: int
+      then:
+        - lambda: |-
+            mastertronic::pi.drive_pumps(sample_duration_ms, a_duration_ms, b_duration_ms,
+                                  c_duration_ms, id(step_hz).state);
+    - action: stop_channel
+      variables:
+        channel: string
+      then:
+        - lambda: mastertronic::pi.stop_channel(mastertronic::channel(channel));
+    - action: save_prime
+      variables:
+        line: string
+        intake_ms: int
+        tail_ms: int
+      then:
+        - lambda: |-
+            mastertronic::priming::save(mastertronic::pi, id(saved_prime_times_v1), line, intake_ms, tail_ms);
+
+    - action: prime_line
+      variables:
+        line: string
+        dose_ml: float
+      then:
+        - lambda: |-
+            mastertronic::priming::run(mastertronic::pi, id(saved_prime_times_v1), line, dose_ml,
+                {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                id(step_hz).state, millis());
+
+    - action: set_vial
+      variables:
+        slot: int
+        reagent: string
+        remaining_ml: float
+      then:
+        - lambda: mastertronic::vial_store.set(mastertronic::pi, slot, reagent, remaining_ml);
+
+    # One scheduled invocation owns motion through disarm. The dashboard's
+    # water_test action still requires manual enable and a matching revision.
+    - action: run_task
+      supports_response: status
+      variables:
+        task: string
+      then:
+        - if:
+            condition:
+              lambda: |-
+                mastertronic::recipe::Settings cfg{id(saved_references_v1), id(saved_y_depths_v1),
+                    {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                    uint32_t(id(step_hz).state), id(saved_prime_times_v1)};
+                return mastertronic::recipe::library.schedule(mastertronic::pi, mastertronic::vial_store,
+                    cfg, task, millis());
+            then:
+              - api.respond:
+                  success: true
+            else:
+              - api.respond:
+                  success: false
+                  error_message: !lambda return mastertronic::pi.last_result;
+
+    # Scripts are data only. Only a saved ID and matching revision can run.
+    - action: recipe_library
+      supports_response: only
+      variables:
+        operation: string
+        recipe_id: string
+        revision: string
+        files: string
+      then:
+        - api.respond:
+            data: !lambda |-
+              mastertronic::recipe::Settings cfg{id(saved_references_v1), id(saved_y_depths_v1),
+                  {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                  uint32_t(id(step_hz).state), id(saved_prime_times_v1)};
+              auto error = mastertronic::recipe::library.manage(mastertronic::pi, cfg,
+                  operation, recipe_id, revision, files, root);
+              if (!error.empty()) root["error"] = error;
+              root["ok"] = error.empty();
+    - action: water_test
+      variables:
+        mode: string
+        recipe_id: string
+        revision: string
+        pumps_verified: bool
+      then:
+        - lambda: |-
+            mastertronic::recipe::Settings cfg{id(saved_references_v1), id(saved_y_depths_v1),
+                {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                uint32_t(id(step_hz).state), id(saved_prime_times_v1)};
+            mastertronic::recipe::library.request(mastertronic::pi, mastertronic::vial_store,
+                cfg, mode, recipe_id, revision, pumps_verified, millis());
+
+    - action: run_program
+      variables:
+        steps: string
+      then:
+        - lambda: mastertronic::run_program(mastertronic::pi, steps, id(step_hz).state, millis());
+
+    # Submit all selected pumps atomically. Zero omits a channel.
+    - action: pump_group
+      variables:
+        unit: string
+        sample: float
+        a: float
+        b: float
+        c: float
+        reverse_sample: bool
+        reverse_a: bool
+        pulses: int
+      then:
+        - lambda: |-
+            mastertronic::panel::pumps(mastertronic::pi, unit, {sample, a, b, c},
+                {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+                id(step_hz).state, pulses, reverse_sample, reverse_a);
+    - action: mix
+      variables:
+        speed: int
+        duration_ms: int
+      then:
+        - lambda: mastertronic::pi.drive(MT_MIX, speed, duration_ms);
+    - action: move_to
+      variables:
+        axis: string
+        target: string
+        value: float
+      then:
+        - lambda: |-
+            mastertronic::panel::move_to(mastertronic::pi, id(saved_references_v1), axis, target, value,
+                id(saved_y_depths_v1));
+    - action: jog
+      variables:
+        axis: string
+        direction: int
+        duration_ms: int
+      then:
+        - lambda: |-
+            mastertronic::panel::jog(mastertronic::pi, axis, direction, duration_ms,
+                id(saved_references_v1), id(syr_mapping).active_index().value_or(0));
+    - action: light
+      variables:
+        color: string
+        duration_ms: int
+      then:
+        - lambda: mastertronic::panel::light(mastertronic::pi, color, duration_ms);
+    - action: display
+      variables:
+        top: string
+        bottom: string
+      then:
+        - lambda: |-
+            if (top.empty() && bottom.empty()) mastertronic::pi.automatic_lcd();
+            else mastertronic::pi.update_lcd(top, bottom);
+    - action: calibrate_pump
+      variables:
+        pump: string
+        collected_ml: float
+      then:
+        - lambda: |-
+            const auto ch = mastertronic::channel(pump);
+            const auto factor = mastertronic::pi.calibrate_pump(ch, collected_ml);
+            if (factor && ch < 4) {
+              esphome::number::Number *rates[] = {id(step_factor), id(a_factor), id(b_factor), id(c_factor)};
+              rates[ch]->make_call().set_value(factor).perform();
+            }
+    - action: save_reference
+      variables:
+        point: string
+        volume_ml: float
+      then:
+        - lambda: |-
+            mastertronic::panel::reference(mastertronic::pi, id(saved_references_v1), id(saved_y_depths_v1),
+                point, volume_ml);
+    - action: get_syringe_calibration
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda |-
+              const auto &ref = id(saved_references_v1);
+              root["zero_adc"] = ref[mastertronic::ZERO_ADC];
+              root["reference_adc"] = ref[mastertronic::KNOWN_ADC];
+              root["microliters"] = ref[mastertronic::MICROLITERS];
+    - action: restore_syringe_reference
+      supports_response: only
+      variables:
+        expected_zero: int
+        reference_adc: int
+        volume_ml: float
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto &ref = id(saved_references_v1);
+              root["restored"] = mastertronic::panel::restore_syringe_reference(
+                  mastertronic::pi, ref, expected_zero, reference_adc, volume_ml);
+              root["zero_adc"] = ref[mastertronic::ZERO_ADC];
+              root["reference_adc"] = ref[mastertronic::KNOWN_ADC];
+              root["microliters"] = ref[mastertronic::MICROLITERS];
+    - action: self_test
+      variables:
+        operation: string
+        duration_ms: int
+      then:
+        - lambda: mastertronic::panel::test(mastertronic::pi, operation, duration_ms);
+    - action: configure
+      variables:
+        setting: string
+        value: int
+      then:
+        - lambda: |-
+            auto &m = mastertronic::pi;
+            if (!m.idle() || m.armed) {
+              mastertronic::panel::error(m, "Disarm and wait before changing settings");
+              return;
+            }
+            const auto ch = mastertronic::channel(setting);
+            if (setting == "hz" && value >= 500 && value <= 10000) {
+              id(step_hz).make_call().set_value(value).perform();
+            } else if (ch >= MT_X && ch < MT_COUNT && value >= 0 && value <= 2) {
+              esphome::select::Select *maps[] = {id(x_mapping), id(y_mapping), id(tray_mapping), id(syr_mapping)};
+              maps[ch - MT_X]->make_call().set_index(value).perform();
+            } else {
+              mastertronic::panel::error(m, "Invalid setting or value");
+              return;
+            }
+            m.last_result = "Setting updated";
+
+# Manual motion requires explicit enable. run_task manages its own ARM and DISARM.
+switch:
+  - platform: template
+    name: "Bootloader Enabled"
+    id: bootloader_enabled
+    icon: mdi:chip
+    entity_category: config
+    restore_mode: DISABLED
+    lambda: return mastertronic::service::boot.bootloader();
+    turn_on_action:
+      - lambda: mastertronic::service::boot.change(mastertronic::pi, mastertronic::service::pins, true, millis());
+    turn_off_action:
+      - lambda: mastertronic::service::boot.change(mastertronic::pi, mastertronic::service::pins, false, millis());
+  - platform: template
+    name: "Enable Motion"
+    id: motion_permission
+    icon: mdi:lock-open-outline
+    restore_mode: DISABLED
+    lambda: return mastertronic::pi.online && (mastertronic::pi.armed || mastertronic::pi.finishing_jog());
+    turn_on_action:
+      - lambda: mastertronic::pi.arm();
+    turn_off_action:
+      - lambda: mastertronic::pi.disarm();
+
+button:
+  - platform: template
+    id: reset_mcu
+    name: "Reset MCU"
+    entity_category: config
+    icon: mdi:restart
+    on_press:
+      - lambda: |-
+          auto &service = mastertronic::service::boot;
+          service.change(mastertronic::pi, mastertronic::service::pins, service.bootloader(), millis(), true);
+  - platform: template
+    id: btn_emergency_stop
+    name: "Emergency Stop"
+    icon: mdi:alert-octagon
+    on_press:
+      - lambda: mastertronic::pi.stop();
+  - platform: template
+    id: btn_reconnect
+    name: "Reconnect"
+    icon: mdi:connection
+    entity_category: diagnostic
+    on_press:
+      - lambda: mastertronic::pi.connect(esp_random());
+  - platform: template
+    id: btn_clear_faults
+    name: "Clear Faults"
+    icon: mdi:alert-remove-outline
+    entity_category: diagnostic
+    on_press:
+      - lambda: mastertronic::pi.clear();
+  - platform: template
+    id: btn_run_rgb_test
+    name: "Run RGB Test"
+    icon: mdi:palette
+    on_press:
+      - lambda: mastertronic::pi.run_rgb(millis());
+  - platform: template
+    id: btn_run_pump
+    name: "Run Pump"
+    icon: mdi:pump
+    on_press:
+      - lambda: |-
+          mastertronic::panel::quick_pump(mastertronic::pi, id(pump_selection).active_index().value_or(0),
+              id(pump_volume).state,
+              {id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state},
+              id(step_hz).state);
+
+select:
+  - platform: template
+    id: pump_selection
+    name: "Pump"
+    icon: mdi:pump
+    options: ["Choose pump", "Sample", "Pump A", "Pump B", "Pump C", "Sample reverse", "Pump A reverse"]
+    initial_option: "Choose pump"
+    optimistic: true
+
+  # Internal preferences retain the original names and storage keys.
+  - platform: template
+    id: x_mapping
+    name: "X Direction 1"
+    options: ["Unverified","Left","Right"]
+    optimistic: true
+    restore_value: true
+    internal: true
+  - platform: template
+    id: y_mapping
+    name: "Y Direction 1"
+    options: ["Unverified","Up","Down"]
+    optimistic: true
+    restore_value: true
+    internal: true
+  - platform: template
+    id: tray_mapping
+    name: "Carousel Direction 1"
+    options: ["Unverified","Clockwise","Counterclockwise"]
+    optimistic: true
+    restore_value: true
+    internal: true
+  - platform: template
+    id: syr_mapping
+    name: "Syringe Direction 1"
+    options: ["Unverified","Draw","Dispense"]
+    optimistic: true
+    restore_value: true
+    internal: true
+
+number:
+  - platform: template
+    id: pump_volume
+    name: "Volume"
+    icon: mdi:cup-water
+    mode: box
+    min_value: 0
+    max_value: 7
+    step: 0.01
+    initial_value: 0
+    unit_of_measurement: "mL"
+    optimistic: true
+
+  - platform: template
+    id: step_hz
+    name: "Stepper Frequency"
+    mode: box
+    optimistic: true
+    min_value: 500
+    max_value: 10000
+    step: 1
+    initial_value: 5000
+    unit_of_measurement: "Hz"
+    restore_value: true
+    internal: true
+  - platform: template
+    id: step_factor
+    name: "Sample Pump Calibration"
+    mode: box
+    optimistic: true
+    min_value: 4400
+    max_value: 13200
+    step: 1
+    initial_value: 8800
+    unit_of_measurement: "pulses/mL"
+    restore_value: true
+    internal: true
+  - platform: template
+    id: a_factor
+    name: "Pump A Calibration"
+    mode: box
+    optimistic: true
+    min_value: 525
+    max_value: 1575
+    step: 1
+    initial_value: 1050
+    unit_of_measurement: "ms/mL"
+    restore_value: true
+    internal: true
+  - platform: template
+    id: b_factor
+    name: "Pump B Calibration"
+    mode: box
+    optimistic: true
+    min_value: 525
+    max_value: 1575
+    step: 1
+    initial_value: 1050
+    unit_of_measurement: "ms/mL"
+    restore_value: true
+    internal: true
+  - platform: template
+    id: c_factor
+    name: "Pump C Calibration"
+    mode: box
+    optimistic: true
+    min_value: 525
+    max_value: 1575
+    step: 1
+    initial_value: 1050
+    unit_of_measurement: "ms/mL"
+    restore_value: true
+    internal: true
+
+binary_sensor:
+  - platform: template
+    id: connected
+    name: "Mainboard"
+    device_class: connectivity
+    entity_category: diagnostic
+  - platform: template
+    id: leak
+    name: "Leak"
+    device_class: moisture
+
+text_sensor:
+  - platform: template
+    id: prime_times
+    name: "Line Priming"
+    icon: mdi:timer-outline
+    entity_category: diagnostic
+    update_interval: never
+  - platform: template
+    id: recipe_state
+    name: "Recipe"
+    icon: mdi:flask-outline
+    update_interval: never
+  - platform: template
+    id: vial_state
+    name: "Vials"
+    icon: mdi:test-tube
+    update_interval: never
+  - platform: template
+    id: mt_status
+    name: "Status"
+    icon: mdi:information-outline
+    update_interval: never
+  - platform: template
+    id: last_result
+    name: "Last Result"
+    icon: mdi:clipboard-check-outline
+    update_interval: never
+  - platform: template
+    id: rgb_result
+    name: "RGB Result"
+    icon: mdi:palette
+    update_interval: never
+  - platform: template
+    id: active_outputs
+    name: "Active Outputs"
+    icon: mdi:electric-switch
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: fault_description
+    name: "Fault"
+    icon: mdi:alert-circle-outline
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: last_move
+    name: "Last Movement"
+    icon: mdi:axis-arrow
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: test_status
+    name: "Self-Test"
+    icon: mdi:clipboard-text
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: calibration_source
+    name: "Calibration Run"
+    icon: mdi:cup-water
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: pump_settings
+    name: "Pump Rates"
+    icon: mdi:pump
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: axis_settings
+    name: "Directions"
+    icon: mdi:axis-arrow
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: position_detail
+    name: "Contacts"
+    icon: mdi:map-marker-outline
+    update_interval: never
+    entity_category: diagnostic
+  - platform: template
+    id: optical_info
+    name: "Optics"
+    icon: mdi:brightness-6
+    update_interval: never
+    entity_category: diagnostic
+
+sensor:
+  - platform: template
+    id: test_kh
+    name: "KH"
+    unit_of_measurement: "dKH"
+    accuracy_decimals: 2
+    state_class: measurement
+    icon: mdi:water-check
+    update_interval: never
+  - platform: template
+    id: test_ca
+    name: "Ca"
+    unit_of_measurement: "mg/L"
+    accuracy_decimals: 2
+    state_class: measurement
+    icon: mdi:flask-outline
+    update_interval: never
+  - platform: template
+    id: test_mg
+    name: "Mg"
+    unit_of_measurement: "mg/L"
+    accuracy_decimals: 2
+    state_class: measurement
+    icon: mdi:flask-outline
+    update_interval: never
+  - platform: template
+    id: test_no3
+    name: "NO3"
+    unit_of_measurement: "mg/L"
+    accuracy_decimals: 2
+    state_class: measurement
+    icon: mdi:flask-outline
+    update_interval: never
+  - platform: template
+    id: test_po4
+    name: "PO4"
+    unit_of_measurement: "mg/L"
+    accuracy_decimals: 3
+    state_class: measurement
+    icon: mdi:flask-outline
+    update_interval: never
+  - platform: template
+    id: syringe_ml
+    name: "Syringe Volume"
+    accuracy_decimals: 3
+    unit_of_measurement: "mL"
+    update_interval: never
+    icon: mdi:needle
+  - platform: template
+    id: syringe_adc
+    name: "Syringe ADC"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: never
+
+interval:
+  - interval: 5ms
+    then:
+      - lambda: |-
+          auto &m = mastertronic::pi;
+          const uint32_t now = millis();
+          auto &service = mastertronic::service::boot;
+          if (service.active()) {
+            service.poll(m, id(mainboard_uart), mastertronic::service::pins, now);
+          } else {
+            m.auto_connect(now, id(mt_wifi).is_connected(), [] { return esp_random(); });
+            m.poll(id(mainboard_uart), now);
+          }
+          mastertronic::recipe::runner.poll(m, mastertronic::vial_store, now);
+          static uint32_t previous = UINT32_MAX;
+          const uint32_t flags = m.online ? (m.mask | (m.active_color() << 10)) : 0x8000;
+          if (flags != previous) {
+            previous = flags;
+            id(active_outputs).publish_state(m.outputs());
+          }
+
+  # Only send changed values to Home Assistant. Never treat a missing sample as zero.
+  - interval: 200ms
+    then:
+      - lambda: |-
+          const auto &m = mastertronic::pi;
+          const auto &ref = id(saved_references_v1);
+          const auto &o = m.optics;
+          auto text = [](auto *entity, const std::string &value) {
+            if (!entity->has_state() || entity->state != value) entity->publish_state(value);
+          };
+          auto number = [](auto *entity, float value) {
+            if (!entity->has_state() || (entity->state != value && !(isnan(entity->state) && isnan(value))))
+              entity->publish_state(value);
+          };
+          if (id(last_result).state != m.last_result)
+            ESP_LOGI("mt.pi", "%s", m.last_result.c_str());
+          id(connected).publish_state(m.online);
+          if (m.online) id(leak).publish_state(m.inputs & MT_WET);
+          else if (id(leak).has_state()) id(leak).invalidate_state();
+          auto &service = mastertronic::service::boot;
+          text(id(mt_status), service.active() ? service.label() : mastertronic::panel::status(m));
+          text(id(last_result), m.last_result);
+          text(id(recipe_state), mastertronic::recipe::runner.status);
+          const auto &results = mastertronic::recipe::runner.measurements.values;
+          esphome::sensor::Sensor *parameters[] = {
+            id(test_kh), id(test_ca), id(test_mg), id(test_no3), id(test_po4)
+          };
+          static_assert(sizeof(parameters) / sizeof(*parameters) == mastertronic::recipe::parameter_count);
+          for (size_t i = 0; i < results.size(); ++i)
+            if (std::isfinite(results[i])) number(parameters[i], results[i]);
+          text(id(vial_state), mastertronic::vial_store.get().summary());
+          text(id(prime_times), mastertronic::priming::summary(id(saved_prime_times_v1)));
+          text(id(fault_description), m.online ? mastertronic::fault_text(m.fault) : "Unknown");
+          text(id(rgb_result), o.summary());
+          text(id(optical_info), mastertronic::panel::optical_info(o, ref));
+          text(id(calibration_source), m.calibration_run());
+          text(id(test_status), m.test.status());
+          static unsigned movement_version = 0;
+          if (movement_version != m.movement.version) {
+            movement_version = m.movement.version;
+            ESP_LOGI("mt.pi", "%s", m.movement.text().c_str());
+          }
+          text(id(last_move), !m.destination().empty() ? "Moving to "+m.destination() :
+              m.finishing_jog() ? "Checking stop" : mastertronic::panel::movement(m.movement));
+          number(id(syringe_adc), m.online && m.adc < 4096 ? m.adc : NAN);
+          number(id(syringe_ml), m.online ? mastertronic::syringe_ml(ref, m.adc) : NAN);
+          char values[112];
+          snprintf(values, sizeof(values), "S %.0f, A %.0f, B %.0f, C %.0f, %.0f Hz",
+                   id(step_factor).state, id(a_factor).state, id(b_factor).state, id(c_factor).state, id(step_hz).state);
+          text(id(pump_settings), values);
+          text(id(axis_settings), mastertronic::panel::direction_labels({
+              id(x_mapping).current_option(), id(y_mapping).current_option(),
+              id(tray_mapping).current_option(), id(syr_mapping).current_option()}));
+          snprintf(values, sizeof(values), "X%u Y%u I%u H%u / %u ms",
+              unsigned(!!(m.inputs & MT_X_SW)), unsigned(!!(m.inputs & MT_Y_SW)),
+              unsigned(!!(m.inputs & MT_INDEX)), unsigned(!!(m.inputs & MT_HOME)), m.long_jog ? 500u : 100u);
+          const auto matches = mastertronic::reference_text(ref, m.inputs, true);
+          text(id(position_detail), m.online ? std::string(values) + " / Down: " + m.down_status() +
+              mastertronic::panel::depth_status(m, id(saved_y_depths_v1)) +
+              (matches == "None" ? "" : " / Saved pattern: " + matches) : "Unknown");

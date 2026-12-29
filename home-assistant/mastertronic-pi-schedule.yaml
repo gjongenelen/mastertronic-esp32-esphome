@@ -1,0 +1,44 @@
+# Optional example. Enabling this automation authorizes automatic motion.
+# Check the action name and local times before using it.
+alias: Aquarium – Stir reagents and test water
+description: >-
+  The ESP32 runs one task at a time. If another task is running,
+  the new request fails without entering a queue.
+triggers:
+  - trigger: time
+    at:
+      - "10:15:00"
+      - "20:15:00"
+    id: stir
+  - trigger: time
+    at: "12:45:00"
+    weekday:
+      - mon
+    id: red-sea-mg
+  - trigger: time
+    at: "12:45:00"
+    weekday:
+      - tue
+    id: api-ca
+  - trigger: time
+    at: "12:45:00"
+    weekday:
+      - wed
+    id: api-no3-marine
+  - trigger: time
+    at: "12:45:00"
+    weekday:
+      - thu
+    id: red-sea-po4
+  - trigger: time
+    at: "12:45:00"
+    weekday:
+      - fri
+    id: salifert-kh
+actions:
+  - condition: template
+    value_template: "{{ trigger is defined and trigger.id is defined }}"
+  - action: esphome.mastertronic_monitor_run_task
+    data:
+      task: "{{ trigger.id }}"
+mode: single

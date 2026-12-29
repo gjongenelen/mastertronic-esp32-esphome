@@ -1,0 +1,36 @@
+# Network and device credentials
+secrets.yaml
+secrets.yaml.*
+!secrets.yaml.example
+.env
+.env.*
+*.key
+*.pem
+
+# Device data, manufacturer files, backups and local dumps
+/firmware/
+backups/
+*.hex
+*.img
+*.gpg
+*.db3
+*.sqlite*
+*.dump
+*.pcap*
+*.zip
+*.tar*
+*.bin
+*.elf
+*.map
+*.uf2
+*.log
+
+# Generated outputs and local dependencies
+/build/
+.esphome/
+.pio/
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+.DS_Store
