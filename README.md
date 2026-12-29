@@ -2,16 +2,6 @@
 
 Run a Focustronic Mastertronic locally with an ESP32 and Home Assistant. The ESP32 replaces the Raspberry Pi and its SD card. The original mainboard, pumps, syringe, carousel, optics and display stay in the machine.
 
-**[PolyForm Noncommercial 1.0.0](LICENSE)** · Free for noncommercial use
-
-| ✅ Permissions | ❌ Limitations | ⚠️ Conditions when sharing |
-| --- | --- | --- |
-| Hobby and other noncommercial use | Commercial use¹ | Include the license or its URL |
-| Modification | No warranty | Pass on all [required notices](#license) |
-| Distribution | Limited liability | |
-
-¹ Commercial use outside PolyForm’s permitted purposes requires a [separate paid license](#license) in advance.
-
 **[Quick start in five steps](docs/quick-start.md)** · [Wiring diagram](docs/images/wiring.png) · [Full installation guide](docs/hardware.md)
 
 **Project status · Experimental source release.** This project uses custom firmware on **both** the ESP32 and the STM32F030R8 mainboard. The stock mainboard firmware speaks a different protocol.
@@ -69,11 +59,7 @@ The repository contains source code and examples. Keep your Wi-Fi credentials, A
 
 ## License
 
-The [PolyForm Noncommercial License 1.0.0](LICENSE) covers this project. You can build and modify it for your own hobby aquarium and share it with other hobbyists. PolyForm also permits use by the organizations it lists, including educational institutions, charities and government institutions, regardless of funding.
-
-**Commercial licensing.** For commercial activities outside those permissions, such as selling preconfigured devices, offering paid conversions or running a water testing business, [request a paid license](https://github.com/gjongenelen/mastertronic-esp32-esphome/issues/new?title=Commercial%20license%20request) from [@gjongenelen](https://github.com/gjongenelen) before you start.
-
-When sharing any part of the project, include the [license text](LICENSE) or its [official URL](https://polyformproject.org/licenses/noncommercial/1.0.0) and pass on the following notice.
+[PolyForm Noncommercial 1.0.0](LICENSE) · [Request a commercial license](https://github.com/gjongenelen/mastertronic-esp32-esphome/issues/new?title=Commercial%20license%20request)
 
 Required Notice: Copyright (c) 2026 gjongenelen
 
