@@ -32,9 +32,7 @@ The card runs in a dashboard and uses Home Assistant's existing ESPHome connecti
 
 The five tabs share one card. Add it again with a different device, title or starting tab to create separate views. Changing device clears the previous entity overrides, action selection and pending form values. The saved calibration on the ESP32 is unaffected.
 
-**Last result** follows the controller across tabs. Here the **Pumps** tab shows Y returning home during a recipe. Manual controls are dimmed while the recipe runs.
-
-<img src="images/card-pumps-recipe-status.jpg" width="360" alt="Pumps tab during a recipe, with Moving - Y home under Last result">
+Manual controls are dimmed while a recipe runs. **Last result** shows the controller’s most recent command on every tab.
 
 ### Controls and calibration
 
