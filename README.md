@@ -59,8 +59,4 @@ The repository contains source code and examples. Keep your Wi-Fi credentials, A
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE) · [Request a commercial license](https://github.com/gjongenelen/mastertronic-esp32-esphome/issues/new?title=Commercial%20license%20request)
-
-Required Notice: Copyright (c) 2026 gjongenelen
-
-Third-party components retain their own licenses. This independent project is unaffiliated with Focustronic or the test kit manufacturers.
+[MIT](LICENSE) for the code in this project. External dependencies retain their own licenses. This is an independent community project, unaffiliated with Focustronic or the test kit manufacturers.
